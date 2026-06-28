@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light only">
+<title>Revisão · Inspeção de Leite e Derivados</title>
+<style>
+  :root{
+    color-scheme: light only;
+    /* paleta "Gradiente Azul" (céu → meia-noite) + acento manteiga */
+    --azul: #5f86a6;        /* dusty denim — acentos médios, bordas */
+    --azul-escuro: #243a5e; /* midnight blue — títulos, botões primários */
+    --azul-claro: #edf4fa;  /* cloud blue — fundos claros, hover */
+    --azul-med: #8fb6d8;    /* calm ocean — bordas de card, divisores */
+    --bg: #f7f9fb;          /* fundo claro, quase neutro */
+    --bg2: #f0f4f8;
+    --creme: #fefdd0;       /* butter — acento quente (tag pergunta) */
+    --creme-bg: #fffbe3;    /* butter clarinho — caixa de explicação */
+    --creme-texto: #6b5d1f; /* texto sobre fundo manteiga */
+    --verde: #2e8b57;
+    --verde-bg: #e7f7ed;
+    --vermelho: #c2607e;    /* rosa — usado para indicar erro/revisão, sem vermelho puro */
+    --vermelho-bg: #fbe9ef;
+    --cinza: #6b7280;
+    --card-bg: #eaf3fa;
+    --texto: #1f2933;
+  }
+  *{box-sizing:border-box;}
+  html{background:var(--bg);}
+  body{
+    margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--texto);
+    -webkit-tap-highlight-color: transparent;
+    min-height:100vh;
+  }
+  .wrap{max-width:640px; margin:0 auto; padding:14px 14px 60px;}
+
+  header{ text-align:center; padding:18px 10px 8px;}
+  header h1{font-size:1.32rem; margin:0 0 4px; color:var(--azul-escuro);}
+  header p{margin:0; font-size:.82rem; color:var(--cinza);}
+
+  .pills{display:flex; gap:8px; margin:16px 0 10px;}
+  .pill{
+    flex:1; text-align:center; padding:10px 6px; border-radius:12px; border:2px solid var(--azul-med);
+    background:#fff; color:var(--azul); font-weight:700; font-size:.82rem; cursor:pointer; user-select:none;
+    transition:.15s;
+  }
+  .pill.active{background:var(--azul-escuro); color:#fff; border-color:var(--azul-escuro);}
+
+  .modebar{display:flex; gap:8px; margin-bottom:14px;}
+  .modebtn{
+    flex:1; padding:10px; border-radius:10px; border:none; background:#dceaf3; color:var(--azul-escuro);
+    font-weight:700; font-size:.85rem; cursor:pointer;
+  }
+  .modebtn.active{background:var(--creme); color:var(--azul-escuro);}
+
+  .panel{display:none;}
+  .panel.show{display:block;}
+
+  /* FLASHCARDS */
+  .fc-progress{text-align:center; font-size:.8rem; color:var(--cinza); margin-bottom:8px;}
+  .fc-stage{ perspective: 1400px; -webkit-perspective:1400px; margin-bottom:14px;}
+  .fc-card{
+    position:relative; width:100%; min-height:330px; max-height:62vh; border-radius:16px;
+    box-shadow:0 3px 14px rgba(29,92,138,.13); cursor:pointer;
+    transition: transform .45s; transform-style:preserve-3d; -webkit-transform-style:preserve-3d;
+  }
+  .fc-card.flipped{transform: rotateY(180deg);}
+  .fc-face{
+    position:absolute; inset:0; border-radius:16px; padding:16px 16px 12px;
+    backface-visibility:hidden; -webkit-backface-visibility:hidden;
+    display:flex; flex-direction:column;
+    overflow:hidden;
+  }
+  .fc-front{background: var(--azul-escuro); color:#fff;}
+  .fc-front .fc-tag{color:var(--creme);}
+  .fc-back{background:var(--card-bg); border:2px solid var(--azul-med); color:var(--texto); transform: rotateY(180deg);}
+  .fc-tag{font-size:.68rem; opacity:.85; font-weight:800; letter-spacing:.06em; margin-bottom:10px; flex-shrink:0;}
+  .fc-inner{flex:1; overflow-y:auto; display:flex; align-items:center; text-align:center;}
+  .fc-text{width:100%; font-size:1rem; line-height:1.48; white-space:pre-line;}
+  .fc-back .fc-text{font-size:.95rem;}
+  .fc-hint{flex-shrink:0; text-align:center; font-size:.68rem; opacity:.8; padding-top:8px;}
+
+  .fc-nav{display:flex; gap:8px;}
+  .fc-nav button{
+    flex:1; padding:11px; border-radius:10px; border:none; background:#fff; color:var(--azul);
+    border:2px solid var(--azul-med); font-weight:700; font-size:.86rem;
+  }
+  .fc-nav button:active{background:var(--azul-claro);}
+
+  .fc-selfcheck{display:flex; gap:8px; margin-bottom:10px;}
+  .fc-selfcheck button{
+    flex:1; padding:10px; border-radius:10px; border:2px solid; font-weight:700; font-size:.84rem; cursor:pointer;
+  }
+  .fc-knew{border-color:var(--verde); background:var(--verde-bg); color:var(--verde);}
+  .fc-didnt{border-color:var(--vermelho); background:var(--vermelho-bg); color:var(--vermelho);}
+  .fc-knew.picked{background:var(--verde); color:#fff;}
+  .fc-didnt.picked{background:var(--vermelho); color:#fff;}
+
+  /* QUIZ */
+  .quiz-progress{display:flex; justify-content:space-between; align-items:center; font-size:.78rem; color:var(--cinza); margin-bottom:6px; gap:8px;}
+  .quiz-score{display:flex; gap:6px; white-space:nowrap;}
+  .badge-ok, .badge-bad{padding:4px 10px; border-radius:20px; font-weight:800; font-size:.76rem;}
+  .badge-ok{background:var(--verde-bg); color:var(--verde);}
+  .badge-bad{background:var(--vermelho-bg); color:var(--vermelho);}
+  .barbg{height:7px; background:#dbe7ee; border-radius:6px; overflow:hidden; margin-bottom:14px;}
+  .barfill{height:100%; background:var(--azul); width:0%; transition:.3s;}
+  .qcard{background:var(--card-bg); border-radius:14px; padding:16px; box-shadow:0 3px 12px rgba(29,92,138,.09); margin-bottom:12px;}
+  .qcard h3{margin:0 0 12px; font-size:1rem; line-height:1.42; color:var(--texto); white-space:pre-line;}
+  .opt{
+    display:block; width:100%; text-align:left; padding:11px 12px; margin-bottom:8px;
+    border-radius:10px; border:2px solid #dbe7ee; background:#fff; font-size:.87rem; color:var(--texto);
+    cursor:pointer; line-height:1.35;
+  }
+  .opt.correct{border-color:var(--verde); background:var(--verde-bg); font-weight:700;}
+  .opt.wrong{border-color:var(--vermelho); background:var(--vermelho-bg);}
+  .opt[disabled]{cursor:default;}
+  .explain{font-size:.83rem; background:var(--creme-bg); border-radius:10px; padding:10px 12px; margin-top:6px; color:var(--creme-texto); display:none;}
+  .explain .ex-status{display:block; font-weight:800; margin-bottom:5px; color:var(--azul-escuro);}
+  .explain .ex-why{display:block; color:var(--creme-texto);}
+  .explain.show{display:block;}
+  .quiz-actions{display:flex; gap:8px;}
+  .quiz-actions button{
+    flex:1; padding:12px; border-radius:10px; border:none; font-weight:700; font-size:.9rem; cursor:pointer;
+  }
+  .btn-next{background:var(--azul-escuro); color:#fff;}
+
+  .score-screen{text-align:center; padding:18px 6px;}
+  .score-screen .big{font-size:2.4rem; font-weight:800; color:var(--azul-escuro); margin:6px 0;}
+  .score-row{display:flex; gap:8px; margin-top:14px;}
+  .score-row button{flex:1; padding:12px; border-radius:10px; border:none; font-weight:700; font-size:.86rem; cursor:pointer;}
+  .btn-restart{background:#dceaf3; color:var(--azul-escuro);}
+  .btn-retry-wrong{background:var(--vermelho); color:#fff;}
+  .gabarito{margin-top:16px; text-align:left;}
+  .gab-item{background:#fff; border-radius:10px; padding:10px 12px; margin-bottom:8px; font-size:.84rem; box-shadow:0 1px 5px rgba(0,0,0,.06);}
+  .gab-item b{color:var(--azul);}
+  .gab-q{margin-bottom:5px; white-space:pre-line;}
+  .gab-ok{color:var(--verde); font-weight:700;}
+  .gab-bad{color:var(--vermelho); font-weight:700;}
+  .gab-why{color:var(--creme-texto); font-size:.8rem; margin-top:4px; background:var(--creme-bg); padding:6px 8px; border-radius:8px;}
+
+  .toggle-gab{
+    margin-top:14px; width:100%; padding:12px; border-radius:10px; border:none;
+    background:var(--azul-escuro); color:#fff; font-weight:700; font-size:.9rem; cursor:pointer;
+  }
+
+  /* BANCO DE ERROS */
+  .mistake-bar{margin-bottom:12px;}
+  .mistake-btn{
+    width:100%; display:flex; align-items:center; justify-content:center; gap:8px;
+    padding:11px; border-radius:12px; border:2px solid var(--vermelho); background:var(--vermelho-bg);
+    color:var(--vermelho); font-weight:800; font-size:.86rem; cursor:pointer;
+  }
+  .mistake-list{margin-bottom:14px;}
+  .mistake-actions{display:flex; gap:8px; margin-bottom:12px;}
+  .mistake-actions button{flex:1; padding:11px; border-radius:10px; border:none; font-weight:700; font-size:.85rem; cursor:pointer;}
+  .btn-train-mistakes{background:var(--vermelho); color:#fff;}
+  .btn-back-quiz{background:#dceaf3; color:var(--azul-escuro);}
+  .mistake-empty{text-align:center; color:var(--cinza); font-size:.85rem; padding:30px 10px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>🐄🥛 Revisão — Inspeção de Leite e Derivados</h1>
+    <p>Flashcards e Quiz por aula · RIISPOA, IN 76/58, Portarias e Fraudes</p>
+  </header>
+
+  <div class="pills" id="aulaPills"></div>
+  <div class="modebar">
+    <button class="modebtn active" id="btnModeFlash" onclick="setMode('flash')">📇 Flashcards</button>
+    <button class="modebtn" id="btnModeQuiz" onclick="setMode('quiz')">📝 Quiz</button>
+  </div>
+
+  <!-- FLASHCARD PANEL -->
+  <div class="panel show" id="panelFlash">
+    <div id="mistakeBarFlash"></div>
+    <div class="fc-progress" id="fcProgress"></div>
+    <div class="fc-stage">
+      <div class="fc-card" id="fcCard" onclick="flipCard()">
+        <div class="fc-face fc-front">
+          <div class="fc-tag">🥛 PERGUNTA</div>
+          <div class="fc-inner"><div class="fc-text" id="fcQ"></div></div>
+          <div class="fc-hint">toque para ver a resposta</div>
+        </div>
+        <div class="fc-face fc-back">
+          <div class="fc-tag" style="color:var(--azul-escuro);">✅ RESPOSTA</div>
+          <div class="fc-inner"><div class="fc-text" id="fcA"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="fc-selfcheck">
+      <button class="fc-knew" onclick="markFlashcard(true)">✅ Eu sabia</button>
+      <button class="fc-didnt" onclick="markFlashcard(false)">✖ Não sabia</button>
+    </div>
+    <div class="fc-nav">
+      <button onclick="prevCard()">⟵ Anterior</button>
+      <button onclick="shuffleCards()">🔀 Embaralhar</button>
+      <button onclick="nextCard()">Próximo ⟶</button>
+    </div>
+  </div>
+
+  <!-- QUIZ PANEL -->
+  <div class="panel" id="panelQuiz">
+    <div id="mistakeBar"></div>
+    <div id="quizArea"></div>
+  </div>
+
+</div>
+
+<script>
+/* =========================================================
+   BASE DE DADOS — 3 aulas (flashcards + quiz com as mesmas perguntas)
+   ========================================================= */
+const DATA = {
+aula1: {
+  label: "🐄 Aula 1",
+  full: "Aula 1 — Introdução à Inspeção e RIISPOA",
+  cards: [
+    {q:"O que é avaliado na fiscalização periódica por visitas ao estabelecimento?",
+     a:"Escala de fiscais conforme o tamanho do estabelecimento e o risco dos produtos; avaliação das condições operacionais (conhecimento/senso crítico e programas de autocontrole); verificação dos registros (recepção, tratamento térmico, processamento, higienização, expedição); e análises — coleta de amostras e avaliação de resultados em laboratórios oficiais ou do próprio estabelecimento.",
+     opts:["Escala de fiscais, condições operacionais, registros e análises laboratoriais","Apenas a contagem de funcionários do estabelecimento","Somente a análise microbiológica mensal obrigatória","Apenas a verificação da validade dos produtos no varejo"], correct:0,
+     why:"Esse encadeamento garante que o controle não se limita ao produto final: cobre desde a estrutura do estabelecimento até os laudos analíticos."},
+
+    {q:"Quando foi instituído o RIISPOA e quais foram suas atualizações mais recentes?",
+     a:"Início em 1952; última revisão pelo Decreto nº 9.013 (2017), alterado pelo Decreto nº 10.468 (2020).",
+     opts:["1952, atualizado pelos Decretos 9.013/2017 e 10.468/2020","1990, atualizado pela IN 76/2018","1952, atualizado apenas pela Portaria 392/2021","2017, sem revisões posteriores"], correct:0,
+     why:"As atualizações por decreto mostram que o RIISPOA é uma norma viva, frequentemente revisada para acompanhar novas tecnologias e riscos."},
+
+    {q:"Quais os 4 tipos de estabelecimento de leite previstos no RIISPOA (Capítulo IV, Art. 21)?",
+     a:"Granja Leiteira, Posto de Refrigeração, Unidade de Beneficiamento de Leite e Derivados e Queijaria.",
+     opts:["Granja Leiteira, Posto de Refrigeração, Unidade de Beneficiamento e Queijaria","Fazenda, Cooperativa, Laticínio e Entreposto","Granja Leiteira, Usina, Queijaria e Distribuidora","Posto de Coleta, Fábrica, Entreposto e Granja"], correct:0,
+     why:"Cada categoria tem exigências estruturais e sanitárias próprias — por isso a classificação correta do estabelecimento define quais regras se aplicam."},
+
+    {q:"Quais etapas de processo a Granja Leiteira abrange, e o que ela produz?",
+     a:"Abrange produção, pré-beneficiamento, beneficiamento, envase, acondicionamento, rotulagem, armazenagem e expedição — voltada principalmente ao Leite Tipo A, podendo também envolver outros produtos lácteos.",
+     opts:["Produção, beneficiamento, envase, rotulagem e expedição — focada no Leite Tipo A","Apenas a ordenha e o transporte do leite até a usina","Apenas a fabricação de queijos artesanais","Apenas o resfriamento do leite antes da expedição"], correct:0,
+     why:"A Granja Leiteira é o único tipo de estabelecimento autorizado a produzir Leite Tipo A, por isso concentra todas as etapas do processo em um só local."},
+
+    {q:"Quais as exigências estruturais e sanitárias da Granja Leiteira (ordenha, refrigeração, pasteurização, controle do rebanho)?",
+     a:"Ordenha mecânica, refrigeração a placas, pasteurização imediata ao fim da ordenha, padrão SIF de construção e inspeção, e controle zootécnico e veterinário constante do rebanho.",
+     opts:["Ordenha mecânica, refrigeração a placas, pasteurização imediata e controle veterinário constante do rebanho","Ordenha manual, sem necessidade de refrigeração imediata","Pasteurização realizada até 24h após a ordenha","Dispensa de padrão SIF, por ser produção em pequena escala"], correct:0,
+     why:"Como o leite Tipo A vai direto ao consumo sem etapas intermediárias de transporte, a Granja Leiteira precisa reunir as exigências sanitárias mais rígidas dentro do próprio local."},
+
+    {q:"Qual a função do Posto de Refrigeração e o que é proibido nele?",
+     a:"Seleção, recepção, mensuração, filtração, refrigeração (até 5°C) e expedição de leite cru, podendo estocar temporariamente até a expedição; é proibido o tratamento térmico.",
+     opts:["Resfriar e expedir leite cru, sendo proibido o tratamento térmico","Pasteurizar o leite cru antes de expedi-lo","Fabricar queijos diretamente a partir do leite resfriado","Envasar leite Tipo A para consumo direto"], correct:0,
+     why:"Como o leite ainda não recebeu tratamento térmico nessa etapa, aquecê-lo ali poderia mascarar problemas de qualidade antes mesmo da inspeção na indústria final — por isso é proibido."},
+
+    {q:"O que uma Unidade de Beneficiamento de Leite e Derivados está autorizada a processar, e o que é o 'leite Spot'?",
+     a:"Processa leite fluido (em suas diversas classificações) e derivados lácteos em geral — sendo o tipo de estabelecimento mais abrangente entre os quatro previstos no RIISPOA. Pode também expedir leite fluido a granel para uso industrial, chamado leite Spot.",
+     opts:["Leite fluido e derivados lácteos em geral, podendo expedir leite Spot (a granel, para uso industrial)","Apenas leite Tipo A, como a Granja Leiteira","Apenas queijos artesanais de produção própria","Apenas leite cru refrigerado para revenda direta"], correct:0,
+     why:"Por não estar restrita a um único produto, a Unidade de Beneficiamento é o estabelecimento de maior escala e versatilidade entre os quatro tipos do RIISPOA."},
+
+    {q:"Qual a principal diferença entre a Granja Leiteira e a Unidade de Beneficiamento quanto à origem do leite processado?",
+     a:"A Granja Leiteira trabalha com leite de produção própria, com foco no Leite Tipo A; a Unidade de Beneficiamento normalmente recebe leite de diversos produtores/fornecedores para beneficiamento industrial em maior escala (leite fluido comum e derivados).",
+     opts:["Granja Leiteira usa leite próprio (Tipo A); Unidade de Beneficiamento recebe leite de múltiplos fornecedores","As duas só podem usar leite da própria propriedade","As duas só podem receber leite de terceiros, nunca produção própria","Não há diferença: ambas seguem exatamente as mesmas regras"], correct:0,
+     why:"Essa diferença de escala e origem do leite é o que justifica exigências sanitárias mais rígidas e específicas para a Granja Leiteira em comparação à Unidade de Beneficiamento."},
+
+    {q:"O que caracteriza a Queijaria segundo o RIISPOA?",
+     a:"Estabelecimento localizado em propriedade rural, destinado à fabricação de queijos tradicionais/artesanais com leite de produção própria, com instalações de ordenha separadas fisicamente da área de fabricação.",
+     opts:["Estabelecimento rural que fabrica queijos artesanais com leite próprio, com ordenha separada da fabricação","Indústria urbana que processa leite de múltiplos fornecedores","Estabelecimento exclusivo para fabricar leite Tipo A","Posto que apenas resfria leite para queijarias vizinhas"], correct:0,
+     why:"A separação física entre ordenha e fabricação evita contaminação cruzada do queijo pelo ambiente de ordenha."},
+
+    {q:"O que diz o Art. 235 do RIISPOA sobre a mistura de leites de espécies diferentes?",
+     a:"É permitida, desde que conste na denominação de venda do produto e seja informada na rotulagem a porcentagem de leite de cada espécie.",
+     opts:["É permitida, desde que constem na denominação de venda e no rótulo as porcentagens de cada espécie","É proibida em qualquer hipótese","É permitida sem necessidade de informar nada no rótulo","É permitida apenas entre leite bovino e caprino"], correct:0,
+     why:"Informar a espécie e o percentual no rótulo garante a identidade do produto e o direito à informação do consumidor."},
+
+    {q:"O que é o tanque comunitário, segundo o Art. 241 do RIISPOA?",
+     a:"Equipamento de refrigeração por sistema de expansão direta, utilizado de forma coletiva exclusivamente por produtores de leite para conservação do leite cru refrigerado na propriedade rural.",
+     opts:["Equipamento de refrigeração por expansão direta usado coletivamente por produtores na propriedade rural","Tanque usado exclusivamente para pasteurização coletiva","Equipamento de transporte refrigerado entre propriedades","Tanque individual de cada produtor usado só para contraprova"], correct:0,
+     why:"O caráter coletivo do tanque faz com que a amostra de análise represente todos os produtores que o utilizam — por isso recomenda-se guardar amostra individual antes de misturar o leite."},
+
+    {q:"O que proíbe o Art. 242 do RIISPOA?",
+     a:"O desnate parcial ou total do leite nas propriedades rurais.",
+     opts:["O desnate parcial ou total do leite nas propriedades rurais","A pasteurização do leite na propriedade rural","A refrigeração do leite acima de 5°C","A venda direta de leite cru ao consumidor"], correct:0,
+     why:"Como o desnate altera a composição declarada do leite (reduz a gordura), praticá-lo na origem seria uma fraude estrutural antes mesmo da inspeção."},
+
+    {q:"Segundo o Art. 244, quem é responsável por garantir a identidade, qualidade e rastreabilidade do leite cru desde a propriedade rural até o estabelecimento?",
+     a:"O estabelecimento (a indústria que recebe o leite), incluindo a etapa de transporte.",
+     opts:["O estabelecimento que recebe o leite","Exclusivamente o produtor rural","O Ministério da Agricultura (MAPA)","O transportador terceirizado do leite"], correct:0,
+     why:"Mesmo que o problema venha do campo, é o estabelecimento que responde legalmente pela qualidade do produto que recebe e processa."},
+
+    {q:"Quais análises o RIISPOA exige sobre o leite, segundo o Art. 247?",
+     a:"Contagem de células somáticas, contagem bacteriana total, composição centesimal, detecção de resíduos de produtos de uso veterinário e outras determinadas em norma complementar.",
+     opts:["Células somáticas, contagem bacteriana total, composição centesimal e resíduos de veterinários","Apenas análises sensoriais (cor, odor e aspecto)","Apenas os testes de fraude (alizarol e crioscopia)","Apenas a contagem de células somáticas"], correct:0,
+     why:"Essas análises cobrem tanto a saúde do rebanho (CCS) quanto a segurança do produto (CBT, resíduos), por isso aparecem juntas na rotina de controle."},
+
+    {q:"Segundo o Art. 248, quais são os valores mínimos de gordura, proteína, lactose, SNG e ST do leite?",
+     a:"Gordura: mínimo 3,0g/100g · Proteína: mínimo 2,9g/100g · Lactose: mínimo 4,3g/100g · SNG: mínimo 8,4g/100g · ST: mínimo 11,4g/100g.",
+     opts:["Gordura ≥3,0 · Proteína ≥2,9 · Lactose ≥4,3 · SNG ≥8,4 · ST ≥11,4 (g/100g)","Gordura ≥3,5 · Proteína ≥3,0 · Lactose ≥4,0 · SNG ≥8,0 · ST ≥12,0","Gordura ≥2,5 · Proteína ≥2,5 · Lactose ≥4,5 · SNG ≥8,8 · ST ≥11,0","Gordura ≥3,0 · Proteína ≥3,2 · Lactose ≥4,3 · SNG ≥9,0 · ST ≥10,4"], correct:0,
+     why:"Esses valores mínimos garantem o valor nutricional esperado do leite — números abaixo deles geralmente indicam diluição (adição de água)."},
+
+    {q:"Segundo o Art. 248, quais são os valores de acidez titulável, densidade a 15°C e índice crioscópico do leite?",
+     a:"Acidez titulável: 0,14 a 0,18g de ácido lático/100mL · Densidade (D15): 1,028-1,034g/mL · Índice crioscópico: -0,530ºH a -0,555°H (-0,512ºC a -0,536ºC).",
+     opts:["Acidez 0,14-0,18 · Densidade 1,028-1,034 · IC -0,530 a -0,555ºH","Acidez 0,10-0,14 · Densidade 1,030-1,040 · IC -0,500 a -0,520ºH","Acidez 0,14-0,18 · Densidade 1,020-1,028 · IC -0,530 a -0,555ºH","Acidez 0,18-0,22 · Densidade 1,028-1,034 · IC -0,560 a -0,580ºH"], correct:0,
+     why:"Esses três parâmetros (acidez, densidade, crioscopia) são a primeira linha de triagem contra fraude por água ou correção de acidez."},
+
+    {q:"O que o leite não pode apresentar, segundo o Art. 248 (II e III) e o Art. 254 do RIISPOA?",
+     a:"Substâncias estranhas à composição (inibidores do crescimento microbiano, neutralizantes da acidez, reconstituintes da densidade/índice crioscópico), resíduos de produtos veterinários e contaminantes acima do LMA; é proibido o uso de substâncias químicas na conservação e todo leite deve ser filtrado antes do beneficiamento.",
+     opts:["Substâncias estranhas, resíduos acima do LMA e uso de químicos na conservação — tudo proibido","Apenas contaminantes microbiológicos; substâncias químicas são livres","Neutralizantes de acidez, desde que declarados no rótulo","Apenas resíduos de antibióticos; conservantes declarados são permitidos"], correct:0,
+     why:"A proibição de substâncias estranhas e a exigência de filtração existem justamente para impedir que fraudes ou contaminações cheguem disfarçadas até o consumidor."}
+  ]
+},
+
+aula2: {
+  label: "🥛 Aula 2",
+  full: "Aula 2 — IN 76, IN 58 e Portarias 783/392",
+  cards: [
+    {q:"O que regulamenta a Instrução Normativa nº 76/2018?",
+     a:"A identidade e as características de qualidade do Leite Cru Refrigerado, do Leite Pasteurizado e do Leite Pasteurizado Tipo A.",
+     opts:["Leite Cru Refrigerado, Leite Pasteurizado e Leite Pasteurizado Tipo A","Apenas o leite UHT","Somente queijos artesanais","A rotulagem de produtos lácteos em geral"], correct:0,
+     why:"A IN 76 é a norma mais aplicada no dia a dia da inspeção porque trata dos três tipos de leite fluido mais comuns no mercado."},
+
+    {q:"Como a IN 76 define o Leite Cru Refrigerado (Art. 2º)?",
+     a:"Leite produzido em propriedades rurais, refrigerado, e destinado aos estabelecimentos de leite e derivados sob serviço de inspeção oficial.",
+     opts:["Leite produzido na propriedade rural, refrigerado, destinado a estabelecimento sob inspeção oficial","Leite já pasteurizado e resfriado para revenda","Leite tratado termicamente ainda na propriedade rural","Leite vendido diretamente ao consumidor, sem processamento"], correct:0,
+     why:"Essa definição distingue o leite cru (ainda sem tratamento térmico) das demais categorias, situando-o no início da cadeia produtiva."},
+
+    {q:"Quais as temperaturas exigidas para o leite cru pela IN 76 (Art. 3º), e qual a exceção prevista?",
+     a:"5°C no recebimento no estabelecimento, na conservação/expedição no posto de refrigeração e na usina antes da pasteurização; admite-se até 7°C no recebimento se a CPP for ≤300.000 UFC/mL.",
+     opts:["5°C em todos os pontos, podendo o recebimento ir a 7°C se CPP ≤300.000 UFC/mL","Sempre 4°C, sem qualquer exceção","7°C como padrão, podendo chegar a 10°C","5°C apenas no posto de refrigeração; recebimento sem padrão definido"], correct:0,
+     why:"A tolerância de até 7°C só é aceita quando a contagem bacteriana já está controlada, evitando abrir uma brecha para leite de baixa qualidade."},
+
+    {q:"Quais os parâmetros físico-químicos do leite cru refrigerado segundo o Art. 5º da IN 76?",
+     a:"Gordura ≥3,0g/100g, Proteína ≥2,9g/100g, Lactose ≥4,3g/100g, SNG ≥8,4g/100g, ST ≥11,4g/100g, Acidez 0,14-0,18g/100mL, Alizarol 72% estável, Densidade 15°C 1,028-1,034g/mL e Índice crioscópico -0,530 a -0,555°H.",
+     opts:["Os mesmos parâmetros do Art. 248 do RIISPOA (gordura, proteína, lactose, SNG, ST, acidez, alizarol, densidade e IC)","Apenas gordura e proteína, sem demais parâmetros","Apenas densidade e crioscopia","Apenas a contagem padrão em placas (CPP)"], correct:0,
+     why:"Esses parâmetros repetem os do RIISPOA porque a IN 76 detalha tecnicamente a mesma exigência legal, agora como regulamento técnico específico."},
+
+    {q:"O que o Art. 6º ('Fraudes') da IN 76 proíbe no leite cru refrigerado?",
+     a:"Substâncias estranhas à composição, agentes inibidores do crescimento microbiano, neutralizantes da acidez e reconstituintes da densidade ou do índice crioscópico.",
+     opts:["Substâncias estranhas, inibidores microbianos, neutralizantes de acidez e reconstituintes de densidade/IC","Apenas a presença de água adicionada","Apenas resíduos de antibióticos","Apenas corantes e aromatizantes artificiais"], correct:0,
+     why:"Citar esses quatro grupos no mesmo artigo amarra a classificação oficial das fraudes mais comuns no leite cru."},
+
+    {q:"Quais os limites de CPP e CCS do leite cru refrigerado (Art. 7º) e o limite excepcional antes do processamento (Art. 8º)?",
+     a:"CPP máximo de 300.000 UFC/mL e CCS máximo de 500.000 CS/mL (médias geométricas trimestrais); admite-se até 900.000 UFC/mL imediatamente antes do processamento.",
+     opts:["CPP 300.000 e CCS 500.000 (médias trimestrais), com até 900.000 UFC/mL antes do processamento","CPP 500.000 e CCS 300.000, sem exceção antes do processamento","CPP 100.000 e CCS 200.000, podendo chegar a 500.000","CPP 900.000 como padrão normal, sem necessidade de média geométrica"], correct:0,
+     why:"A diferença entre o CPP de rotina (300.000) e o limite excepcional antes do processamento (900.000) dá margem operacional sem abrir mão do controle do leite final."},
+
+    {q:"O que diz o Art. 9º da IN 76 sobre o uso de aditivos no leite cru refrigerado?",
+     a:"É proibido o uso de aditivos ou coadjuvantes de tecnologia no leite cru refrigerado.",
+     opts:["É proibido o uso de aditivos ou coadjuvantes de tecnologia","É permitido o uso de conservantes naturais","É permitido desde que declarado em laudo técnico","É permitido apenas para padronização do teor de gordura"], correct:0,
+     why:"Proibir aditivos no leite cru reforça que ele deve chegar à indústria no estado mais natural possível, sem qualquer 'ajuste' prévio."},
+
+    {q:"Como se classifica o leite pasteurizado quanto ao teor de gordura (Art. 13)?",
+     a:"Integral: ≥3,0g/100mL · Semidesnatado: 0,6 a 2,9g/100mL · Desnatado: ≤0,5g/100mL.",
+     opts:["Integral ≥3,0 · Semidesnatado 0,6-2,9 · Desnatado ≤0,5 (g/100mL)","Integral ≥3,5 · Semidesnatado 1,0-3,0 · Desnatado ≤1,0","Integral ≥2,5 · Semidesnatado 0,5-2,0 · Desnatado ≤0,2","Integral ≥3,0 · Semidesnatado 0,1-0,5 · Desnatado ≤2,9"], correct:0,
+     why:"A classificação por teor de gordura é o que diferencia comercialmente integral, semidesnatado e desnatado nas embalagens."},
+
+    {q:"Qual parâmetro do leite pasteurizado é diferente do leite cru, e quais são seus valores (Art. 15)?",
+     a:"A densidade relativa a 15°C: Integral 1,028-1,034g/mL; Semidesnatado ou desnatado 1,028-1,036g/mL (os demais parâmetros seguem iguais aos do leite cru).",
+     opts:["A densidade — Integral 1,028-1,034 e Semi/desnatado 1,028-1,036 g/mL","A acidez titulável, que muda para 0,10-0,16g/100mL","O índice crioscópico, que muda para -0,500 a -0,520ºH","A proteína mínima, que muda para 3,2g/100g"], correct:0,
+     why:"Como a remoção de gordura no desnate muda a densidade do produto, a IN 76 precisa prever faixas próprias para cada classificação."},
+
+    {q:"Quais os testes enzimáticos exigidos no leite pasteurizado, e quais os resultados esperados num leite corretamente pasteurizado?",
+     a:"Fosfatase alcalina: negativa · Peroxidase (lactoperoxidase): positiva.",
+     opts:["Fosfatase alcalina negativa e Peroxidase positiva","Fosfatase alcalina positiva e Peroxidase negativa","Ambas as enzimas positivas","Ambas as enzimas negativas"], correct:0,
+     why:"Fosfatase negativa comprova que o leite foi pasteurizado; peroxidase positiva comprova que não foi superaquecido — juntas, atestam uma pasteurização correta."},
+
+    {q:"O que indica, respectivamente, fosfatase alcalina positiva e peroxidase negativa no leite pasteurizado?",
+     a:"Fosfatase positiva indica subpasteurização ou contaminação cruzada com leite cru; peroxidase negativa indica super-pasteurização (tratamento térmico excessivo).",
+     opts:["Fosfatase positiva = subpasteurização/contaminação cruzada; peroxidase negativa = super-pasteurização","Fosfatase positiva = super-pasteurização; peroxidase negativa = subpasteurização","Ambas indicam apenas problemas de rotulagem","Ambas indicam fraude por adição de água"], correct:0,
+     why:"Lidos em conjunto, esses dois testes permitem diferenciar leite mal pasteurizado de leite tratado em excesso — algo que um único teste não revelaria."},
+
+    {q:"O que caracteriza o Leite Pasteurizado Tipo A (Art. 22)?",
+     a:"Leite fluido produzido, beneficiado e envasado exclusivamente em Granja Leiteira, submetido a pasteurização, destinado ao consumo humano direto.",
+     opts:["Produzido, beneficiado e envasado exclusivamente em Granja Leiteira, pasteurizado, para consumo direto","Produzido em qualquer estabelecimento, desde que pasteurizado em até 24h","Leite cru vendido diretamente sem nenhum tratamento térmico","Leite produzido em Posto de Refrigeração e depois pasteurizado em usina"], correct:0,
+     why:"Por nascer e ser processado inteiramente dentro da Granja Leiteira, o leite Tipo A elimina etapas de transporte que poderiam comprometer sua qualidade."},
+
+    {q:"Quais os limites de CPP e CCS exigidos como matéria-prima para o leite Tipo A (Art. 27)?",
+     a:"CPP máximo de 10.000 UFC/mL e CCS máximo de 400.000 CS/mL (médias geométricas trimestrais) — padrão bem mais rígido que o leite cru comum.",
+     opts:["CPP 10.000 e CCS 400.000 (mais rígido que o leite cru comum, de 300.000/500.000)","CPP 300.000 e CCS 500.000, iguais ao leite cru comum","CPP 900.000, sem exigência de CCS","CPP 10.000 e CCS 10.000"], correct:0,
+     why:"Os limites mais baixos refletem o padrão sanitário superior exigido da Granja Leiteira, com controle veterinário constante do rebanho."},
+
+    {q:"O que regula a Portaria MAPA nº 783/2025?",
+     a:"O Regulamento Técnico Mercosul de Identidade e Qualidade do Leite UAT (UHT), revogando a Portaria nº 370/1997 e o anexo XII da Portaria nº 146/1996.",
+     opts:["O Regulamento Técnico Mercosul do Leite UAT (UHT)","O leite Pasteurizado Tipo A","A rotulagem nutricional obrigatória de lácteos","Os critérios de destinação de produtos lácteos fora do padrão"], correct:0,
+     why:"O leite UHT precisa de regulamento próprio porque seu processo térmico e seu envase asséptico são bem diferentes da pasteurização comum."},
+
+    {q:"Quais as condições de tratamento térmico exigidas para o leite UHT, segundo a Portaria 783?",
+     a:"135°C durante 10 segundos até 150°C durante 2 segundos (ou combinações de tempo/temperatura equivalentes), homogeneizado e envasado em condições assépticas.",
+     opts:["135°C/10s a 150°C/2s, homogeneizado e envasado assepticamente","72°C/15s a 75°C/20s (pasteurização rápida)","63°C/30min (pasteurização lenta)","100°C/5min, sem necessidade de envase asséptico"], correct:0,
+     why:"A combinação de alta temperatura e curto tempo destrói microrganismos preservando ao máximo as características sensoriais e nutricionais do leite."},
+
+    {q:"Qual o teste de incubação do leite UHT e qual seu critério de aprovação?",
+     a:"Incubação a 35-37°C durante 7 dias; a acidez não deve aumentar mais que 0,02g de ácido lático/100mL em relação à amostra original, sem alterar o envase nem as características sensoriais.",
+     opts:["Incubação 35-37°C/7 dias, acidez ≤0,02g/100mL acima do original","Incubação a 4°C/7 dias, sem aumento de acidez permitido","Incubação 35-37°C/24h, acidez ≤0,18g/100mL","Incubação a 100°C/30min, testando estabilidade térmica"], correct:0,
+     why:"O teste simula o tempo de prateleira do produto: se a acidez não sobe significativamente após 7 dias quentes, a esterilidade comercial foi alcançada."},
+
+    {q:"O que estabelece a Portaria nº 392/2021?",
+     a:"Os critérios de destinação do leite e derivados que não atendem aos padrões regulamentares: aproveitamento condicional ou condenação.",
+     opts:["Critérios de destinação do leite/derivados fora do padrão: aproveitamento condicional ou condenação","Os parâmetros físico-químicos do leite cru refrigerado","Os limites máximos de resíduos de antibióticos","A frequência obrigatória das visitas de fiscalização"], correct:0,
+     why:"Definir critérios objetivos de destinação evita decisões arbitrárias sobre o que pode ou não ser reaproveitado."},
+
+    {q:"Quando é permitido o aproveitamento condicional, segundo a Portaria 392 (Art. 4º)?",
+     a:"Quando previsto nos programas de autocontrole, assegurando rastreabilidade, identidade, inocuidade e qualidade do produto final — ou seja, em situações corrigíveis (ex.: reprocessamento térmico).",
+     opts:["Quando previsto no autocontrole, em situações corrigíveis, garantindo rastreabilidade e inocuidade","Sempre que o produto não atender aos padrões, qualquer que seja a causa","Apenas em casos de fraude por substância química nociva à saúde","Apenas quando o produto está há mais de 30 dias vencido"], correct:0,
+     why:"O aproveitamento condicional só vale para falhas corrigíveis (como um problema microbiológico resolvido por novo tratamento térmico) — nunca para adulteração intencional com risco à saúde."},
+
+    {q:"O que exige o Art. 11 da Portaria 392 sobre produtos lácteos que retornam do varejo?",
+     a:"Garantias de rastreabilidade, inviolabilidade do acondicionamento, condições de conservação adequadas e validade dentro do prazo.",
+     opts:["Rastreabilidade, inviolabilidade da embalagem, conservação adequada e validade dentro do prazo","Apenas a validade dentro do prazo, sem mais exigências","Reanálise obrigatória em laboratório oficial antes do retorno","Reprocessamento térmico obrigatório de todo produto devolvido"], correct:0,
+     why:"Essas exigências evitam que um produto fora das condições ideais de conservação retorne ao mercado disfarçado de produto novo."}
+  ]
+},
+
+aula3: {
+  label: "🚨 Aula 3",
+  full: "Aula 3 — Fraudes no Leite",
+  cards: [
+    {q:"Quais são as fraudes mais comuns por aumento de volume do leite?",
+     a:"Adição de água, soro e leitelho.",
+     opts:["Adição de água, soro e leitelho","Adição de gordura vegetal, amido e corantes","Adição de antibióticos e conservantes","Desnate e diluição com leite em pó"], correct:0,
+     why:"Aumentar o volume é o motivo econômico mais direto de fraude, por isso água, soro e leitelho — todos baratos e disponíveis — são os mais usados."},
+
+    {q:"Quais substâncias são usadas fraudulentamente como conservantes/inibidores no leite?",
+     a:"Cloro, peróxido de hidrogênio (H2O2), formol e antibióticos.",
+     opts:["Cloro, peróxido de hidrogênio, formol e antibióticos","Amido, cloreto, sacarose e ureia","Bicarbonato de sódio e hidróxido de sódio","Soro, leitelho e gordura vegetal"], correct:0,
+     why:"Esses conservantes mascaram a deterioração do leite, dando a falsa impressão de um produto fresco mesmo após más condições de conservação."},
+
+    {q:"Quais substâncias são usadas para mascarar alterações e fraudes no leite?",
+     a:"Reconstituintes de densidade e de crioscopia, neutralizantes de acidez e misturas pré-balanceadas.",
+     opts:["Reconstituintes de densidade/crioscopia, neutralizantes de acidez e misturas pré-balanceadas","Cloro, formol e antibióticos","Água, soro e leitelho","Amido e gordura vegetal apenas"], correct:0,
+     why:"Essas substâncias não aumentam o volume por si só — servem para 'corrigir' os testes de rotina depois que outra fraude (como água) já foi aplicada."},
+
+    {q:"O que caracteriza a fraude por desnate e qual a densidade aproximada da gordura removida?",
+     a:"É a remoção da gordura do leite (desnate natural ou por centrífugas); a densidade da gordura é de aproximadamente 0,93g/mL.",
+     opts:["Remoção da gordura (natural ou por centrífugas); densidade da gordura ≈0,93g/mL","Adição de gordura vegetal; densidade ≈1,034g/mL","Remoção de proteínas; densidade ≈1,012g/mL","Adição de soro de queijo; densidade ≈0,86g/mL"], correct:0,
+     why:"Como a gordura é menos densa que o restante do leite, removê-la não dilui o produto — apenas reduz o teor de gordura, detectável pelo butirômetro."},
+
+    {q:"Quais itens de rotulagem são alvo comum de fraude no leite e derivados?",
+     a:"Marca, data de validade, registro (SIF, SIE ou SIM) e composição/informações nutricionais.",
+     opts:["Marca, data de validade, registro (SIF/SIE/SIM) e composição/informação nutricional","Apenas o nome do produtor rural","Apenas o código de barras","Apenas a temperatura de armazenamento impressa"], correct:0,
+     why:"Fraudes de rotulagem enganam diretamente o consumidor sobre o que ele está comprando, mesmo quando o produto em si está dentro do padrão técnico."},
+
+    {q:"O que caracteriza a fraude por alteração de formulação do leite?",
+     a:"Adição de aditivos químicos, soro, amido e gordura vegetal.",
+     opts:["Adição de aditivos químicos, soro, amido e gordura vegetal","Adição de cloro e formol apenas","Adição de bicarbonato e hidróxido de sódio","Remoção total da lactose"], correct:0,
+     why:"Alterar a formulação muda a identidade declarada do produto, sendo enquadrado como fraude mesmo sem necessariamente prejudicar a segurança alimentar."},
+
+    {q:"Quais os principais prejuízos da fraude no leite para a indústria?",
+     a:"Redução do rendimento, dificuldade no processo de fabricação e queda na qualidade final do produto.",
+     opts:["Redução do rendimento, dificuldade no processo e queda na qualidade final","Apenas redução do valor nutricional para o consumidor","Apenas risco de alergias ao consumidor","Apenas multas administrativas, sem impacto técnico"], correct:0,
+     why:"Para a indústria, o prejuízo é majoritariamente técnico-econômico: perde-se rendimento e controle do processo, independentemente do efeito no consumidor final."},
+
+    {q:"Quais os principais prejuízos da fraude no leite para o consumidor?",
+     a:"Redução do valor nutricional, descaracterização do produto e problemas de saúde (alergias, presença de contaminantes).",
+     opts:["Redução do valor nutricional, descaracterização do produto e problemas de saúde","Apenas redução do rendimento industrial","Apenas dificuldade no processamento da indústria","Apenas aumento do custo de produção"], correct:0,
+     why:"Para o consumidor, o prejuízo é de saúde e de confiança: ele recebe um produto diferente do que pagou, podendo ainda estar exposto a riscos."},
+
+    {q:"Como é feita a detecção oficial de fraudes no leite?",
+     a:"Por análises realizadas na indústria e pela RBLCQL (Rede Brasileira de Laboratórios de Controle de Qualidade do Leite, IN 37/2002) — laboratórios credenciados e oficiais.",
+     opts:["Análises na indústria e pela RBLCQL (laboratórios credenciados e oficiais), conforme IN 37/2002","Apenas por denúncias anônimas ao MAPA","Apenas por testes feitos pelo próprio consumidor","Apenas por fiscalização visual no momento da ordenha"], correct:0,
+     why:"A existência de uma rede de laboratórios credenciados (RBLCQL) garante que a detecção de fraude tenha validade legal e padronização nacional."},
+
+    {q:"Quais as principais consequências da adição de água no leite?",
+     a:"Aumento de volume, diluição dos sólidos totais (prejudicando indústria e consumidor) e risco de contaminação biológica e química.",
+     opts:["Aumento de volume, diluição dos sólidos totais e risco de contaminação biológica/química","Aumento da gordura e da proteína do leite","Redução do volume e aumento da densidade","Melhora da estabilidade térmica do produto"], correct:0,
+     why:"Diluir o leite com água reduz a concentração de todos os seus nutrientes proporcionalmente, por isso a fraude por água é detectada via sólidos totais."},
+
+    {q:"Como se detecta a adição de água no leite?",
+     a:"Por crioscopia, densidade e determinação dos sólidos totais.",
+     opts:["Crioscopia, densidade e determinação dos sólidos totais","Pesquisa de Caseinomacropeptídeo (CMP) por cromatografia","Espectrofotometria de fosfolipídeos","Teste do butirômetro"], correct:0,
+     why:"Usar três testes complementares reduz a chance de a fraude passar despercebida por compensação de outro parâmetro."},
+
+    {q:"Por que a crioscopia é considerada o teste mais preciso para detectar a fraude por adição de água?",
+     a:"Porque se baseia na redução do ponto de congelamento causada por moléculas que variam pouco no leite (lactose e sais), apresentando boa repetibilidade e precisão.",
+     opts:["Baseia-se na redução do ponto de congelamento por lactose e sais, que variam pouco no leite — alta repetibilidade e precisão","Porque mede diretamente o teor de gordura do leite","Porque é o único teste sensível à presença de antibióticos","Porque detecta diretamente a presença de bactérias"], correct:0,
+     why:"Por depender de poucas moléculas que praticamente não variam entre vacas e épocas do ano, a crioscopia tem menos 'ruído' que outros testes."},
+
+    {q:"Por que a densidade do leite é considerada um teste inespecífico para detectar fraudes?",
+     a:"Porque a densidade do leite é o somatório da densidade de cada componente (gordura, proteínas, lactose, sais) em relação à sua concentração — qualquer alteração em um componente muda a densidade, sem apontar a causa exata.",
+     opts:["É o somatório da densidade de cada componente — qualquer alteração muda o valor sem indicar a causa exata","Porque reflete exclusivamente o teor de água do leite","Porque não é afetada por nenhum tipo de fraude conhecida","Porque só varia com a temperatura ambiente"], correct:0,
+     why:"Por isso a densidade sozinha nunca confirma uma fraude específica — apenas indica que algo está fora do padrão, exigindo testes qualitativos complementares."},
+
+    {q:"Qual a relação entre a fabricação de queijo e a disponibilidade de soro para fraude no leite?",
+     a:"Na fabricação de queijos, cada 1000L de leite gera cerca de 800-850L de soro, que pode ser fraudulentamente adicionado de volta ao leite para aumentar seu volume.",
+     opts:["1000L de leite geram cerca de 800-850L de soro, que pode ser adicionado de volta ao leite","1000L de leite geram apenas 100L de soro, insuficiente para fraude","O soro é totalmente descartado e nunca reaproveitado em fraudes","O soro só é gerado na fabricação de manteiga, não de queijo"], correct:0,
+     why:"Esse grande volume de soro disponível é o que torna economicamente atrativo reintroduzi-lo fraudulentamente no leite."},
+
+    {q:"Quais os prejuízos específicos causados pela adição de soro ao leite?",
+     a:"Redução do valor nutritivo, contaminações, queda no rendimento industrial, menor estabilidade térmica e excesso de lactose.",
+     opts:["Redução do valor nutritivo, contaminações, queda no rendimento, menor estabilidade térmica e excesso de lactose","Aumento do teor de gordura e da densidade do leite","Melhora da estabilidade térmica e do rendimento industrial","Redução da lactose e aumento da proteína"], correct:0,
+     why:"O soro tem composição diferente do leite (mais lactose, menos proteína/gordura), por isso sua adição desbalanceia justamente esses parâmetros."},
+
+    {q:"Como se detecta a adição de soro no leite?",
+     a:"Pela presença do Caseinomacropeptídeo (CMP), usando cromatografia (CLAE), espectrometria de massa, eletroforese capilar ou kits comerciais rápidos.",
+     opts:["Detecção do Caseinomacropeptídeo (CMP) por cromatografia, espectrometria de massa ou kits rápidos","Crioscopia e determinação da densidade","Teste do butirômetro para teor de gordura","Teste de alizarol a 72%"], correct:0,
+     why:"O CMP só existe por causa do processo de coagulação do queijo, por isso sua presença no leite é uma prova quase inequívoca de adição de soro."},
+
+    {q:"Por que se adicionam neutralizantes de acidez ao leite de forma fraudulenta?",
+     a:"Para mascarar a acidificação causada por condições precárias de higiene na ordenha e por falhas na cadeia de frio.",
+     opts:["Para mascarar a acidificação causada por más condições de higiene e falhas na cadeia de frio","Para aumentar artificialmente o teor de proteína","Para melhorar o sabor do leite cru","Para acelerar o processo de pasteurização"], correct:0,
+     why:"Corrigir a acidez artificialmente esconde o problema real (más condições de ordenha/conservação) em vez de resolvê-lo na origem."},
+
+    {q:"Quais substâncias são usadas como neutralizantes de acidez e como se detectam?",
+     a:"Bicarbonato de sódio, carbonato de sódio e hidróxido de sódio; detectados por testes qualitativos específicos, alizarol, acidez titulável, ácido rosólico e alcalinidade das cinzas.",
+     opts:["Bicarbonato, carbonato e hidróxido de sódio; detecção por alizarol, acidez titulável, ácido rosólico e alcalinidade das cinzas","Amido, cloreto e sacarose; detecção por crioscopia","Cloro e formol; detecção por testes de inibição microbiana","Peróxido de hidrogênio; detecção por espectrofotometria"], correct:0,
+     why:"Como essas bases neutralizam o ácido lático, elas 'enganam' o teste de acidez titulável — por isso são necessários testes qualitativos específicos."},
+
+    {q:"O que é o leitelho e como se detecta sua adição fraudulenta ao leite?",
+     a:"É o líquido residual da fabricação de manteiga, a partir de leite semi-desnatado ou desnatado; sua adição é detectada por análise do teor de gordura, determinação da densidade e do ESD, e quantificação de fosfolipídeos por espectrofotometria.",
+     opts:["Resíduo da fabricação de manteiga; detectado por teor de gordura, densidade/ESD e fosfolipídeos (espectrofotometria)","É o soro do queijo; detectado pela presença de CMP","É leite reconstituído em pó; detectado por crioscopia","É um conservante químico; detectado por testes de inibição microbiana"], correct:0,
+     why:"Por ser mais barato que o leite integral, o leitelho funciona como 'enchimento' de baixo custo, identificado por testes ligados à gordura e à membrana do glóbulo de gordura."},
+
+    {q:"Cite substâncias usadas como reconstituintes de densidade/crioscopia e como se detectam.",
+     a:"Amido, cloreto, sacarose, leite em pó, proteínas do soro, hidrolisados proteicos, ureia, etanol, urina e maltodextrina; detectados por testes quantitativos inespecíficos (densidade e crioscopia) somados a testes qualitativos específicos para cada substância.",
+     opts:["Amido, cloreto, sacarose, ureia, etanol, entre outros; detecção por densidade/crioscopia + testes qualitativos específicos","Beta-lactâmicos, sulfonamidas e tetraciclinas; detecção por testes de inibição","Cloro, formol e peróxido de hidrogênio; detecção por butirômetro","Bicarbonato e hidróxido de sódio; detecção por alizarol"], correct:0,
+     why:"Como cada reconstituinte corrige densidade ou crioscopia, só o teste qualitativo específico identifica qual substância foi realmente usada."},
+
+    {q:"Quais os principais motivos para a presença de resíduos de antibióticos no leite?",
+     a:"Tratamento de mastite nos animais, desrespeito ao período de carência, via ou dosagem incorretas de administração, e uso de medicamentos não permitidos.",
+     opts:["Tratamento de mastite, desrespeito à carência, via/dosagem incorretas e uso de medicamento não permitido","Contaminação por água de lavagem dos equipamentos","Adição intencional para aumentar o volume do leite","Resíduos de produtos de limpeza do tanque de refrigeração"], correct:0,
+     why:"A maior parte desses resíduos vem de erro de manejo (carência não respeitada), não de fraude intencional — por isso o controle veterinário é tão importante quanto a fiscalização industrial."},
+
+    {q:"Cite as principais classes de antibióticos encontradas como resíduo no leite.",
+     a:"Beta-lactâmicos, sulfonamidas, tetraciclinas, quinolonas, aminoglicosídeos, cloranfenicol e macrolídeos.",
+     opts:["Beta-lactâmicos, sulfonamidas, tetraciclinas, quinolonas, aminoglicosídeos, cloranfenicol e macrolídeos","Corticoides, hormônios e vacinas veterinárias","Vitaminas, minerais e suplementos nutricionais","Conservantes alimentares como benzoato e sorbato"], correct:0,
+     why:"Conhecer as classes mais comuns ajuda os laboratórios a direcionar os testes de triagem para os grupos de maior risco e prevalência."},
+
+    {q:"Por que os resíduos de antibióticos são particularmente preocupantes em termos de detecção e risco?",
+     a:"Porque não são totalmente destruídos pelo tratamento térmico e inibem o metabolismo de microrganismos mesmo com a presença residual do princípio ativo.",
+     opts:["Não são totalmente destruídos pelo calor e inibem microrganismos mesmo em resíduo","São completamente eliminados pela pasteurização comum","Não afetam o crescimento microbiano em nenhuma concentração","São facilmente visíveis a olho nu no leite cru"], correct:0,
+     why:"Como resiste ao calor e age mesmo em baixíssima concentração, o antibiótico pode comprometer toda uma batelada de produtos fermentados (queijos, iogurtes)."},
+
+    {q:"Como se interpreta o teste microbiológico de inibição usado para detectar antibióticos no leite?",
+     a:"Negativo: amostra mais escura ou igual ao controle. Positivo: amostra mais clara que o controle.",
+     opts:["Negativo = amostra mais escura/igual ao controle; Positivo = amostra mais clara que o controle","Negativo = amostra mais clara que o controle; Positivo = mais escura","Positivo e negativo têm a mesma coloração, sem diferença visual","O teste não usa comparação de cor, apenas pH"], correct:0,
+     why:"O princípio é colorimétrico: a presença do antibiótico impede o crescimento do microrganismo indicador, deixando o meio mais claro (sem fermentação)."},
+
+    {q:"O que são as 'misturas pré-balanceadas' como tipo de fraude no leite?",
+     a:"São combinações calculadas de substâncias (água, reconstituintes, neutralizantes, etc.) formuladas especificamente para que o leite adulterado passe nos testes de rotina sem ser detectado.",
+     opts:["Combinações calculadas de substâncias formuladas para passar nos testes de rotina sem detecção","Misturas de leite de diferentes espécies animais, informadas no rótulo","Combinação de leite integral e desnatado para padronizar a gordura","Misturas de leite cru de diferentes produtores no tanque comunitário"], correct:0,
+     why:"São a fraude mais sofisticada porque foram desenhadas especificamente para enganar os testes de rotina, exigindo métodos confirmatórios mais avançados."},
+
+    {q:"📊 Caso prático — Produtor 1\nAcidez: 0,16 g/100mL | Crioscopia: -0,538ºH | Densidade: 1,031 g/mL\nAlizarol 72%: Estável | Gordura: 3,4%\nAmido: neg | Cloreto: neg | Etanol: neg | Cloro: neg | H2O2: neg\n\nQual a conclusão sobre esse produtor?",
+     a:"Leite dentro dos padrões oficiais, sem indícios de fraude ou alteração — todos os parâmetros físico-químicos estão dentro das faixas da IN 76/RIISPOA e todos os testes qualitativos são negativos.",
+     opts:["Leite dentro do padrão, sem indícios de fraude","Indício de adição de água","Indício de neutralizante de acidez","Indício de desnate"], correct:0,
+     why:"Quando todos os parâmetros estão dentro da faixa oficial e nenhum teste qualitativo é positivo, não há motivo técnico para suspeitar de fraude ou alteração."},
+
+    {q:"📊 Caso prático — Produtor 2\nAcidez: 0,11 g/100mL | Crioscopia: -0,505ºH | Densidade: 1,019 g/mL\nAlizarol 72%: Estável | Gordura: 2,5%\nAmido: neg | Cloreto: neg | Etanol: neg | Cloro: neg | H2O2: neg\n\nQual a fraude indicada?",
+     a:"Adição de água — a crioscopia está bem acima do limite mínimo (-0,530ºH) e a densidade está abaixo do padrão (1,028-1,034), com acidez e gordura também reduzidas pela diluição; nenhum teste qualitativo é positivo, pois a água não deixa marcador específico.",
+     opts:["Adição de água","Desnate","Adição de neutralizante de acidez","Adição de inibidor microbiano"], correct:0,
+     why:"Como a água dilui igualmente todos os componentes, ela rebaixa densidade, crioscopia, acidez e gordura ao mesmo tempo, sem acionar nenhum teste qualitativo específico."},
+
+    {q:"📊 Caso prático — Produtor 3\nAcidez: 0,15 g/100mL | Crioscopia: -0,531ºH | Densidade: 1,029 g/mL\nAlizarol 72%: Estável | Gordura: 2,6%\nAmido: POSITIVO | Cloreto: neg | Etanol: neg | Cloro: neg | H2O2: neg\n\nQual a fraude indicada?",
+     a:"Adição de água mascarada por reconstituinte (amido) — a densidade e a crioscopia foram artificialmente corrigidas para dentro do padrão, mas a gordura abaixo do mínimo e o teste de amido positivo revelam a fraude combinada.",
+     opts:["Adição de água mascarada por reconstituinte (amido)","Leite normal, sem fraude","Adição de soro","Inibidor microbiano"], correct:0,
+     why:"Esse é o padrão clássico de fraude dupla: o fraudador corrige densidade/crioscopia com o reconstituinte, mas não consegue corrigir a gordura — e o teste qualitativo sempre denuncia a tentativa."},
+
+    {q:"📊 Caso prático — Produtor 4\nAcidez: 0,09 g/100mL | Crioscopia: -0,541ºH | Densidade: 1,030 g/mL\nAlizarol 72%: Estável | Gordura: 3,2%\nAmido: neg | Cloreto: neg | Etanol: neg | Cloro: neg | H2O2: neg\n\nQual a fraude indicada?",
+     a:"Indício de neutralizante de acidez — a acidez está anormalmente baixa (abaixo até do mínimo oficial de 0,14), sugerindo neutralização química da acidez real do leite, provavelmente para mascarar deterioração por má conservação; demais parâmetros normais.",
+     opts:["Indício de neutralizante de acidez","Adição de água","Desnate","Leite dentro do padrão"], correct:0,
+     why:"Como não existe um teste qualitativo específico para neutralizante nessa tabela, ele é identificado por exclusão: acidez anormalmente baixa, sem nenhum outro marcador positivo."},
+
+    {q:"📊 Caso prático — Produtor 5\nAcidez: 0,15 g/100mL | Crioscopia: -0,536ºH | Densidade: 1,031 g/mL\nAlizarol 72%: Estável | Gordura: 3,3%\nAmido: neg | Cloreto: neg | Etanol: neg | Cloro: neg | H2O2: POSITIVO\n\nQual a fraude indicada?",
+     a:"Adição de peróxido de hidrogênio (agente inibidor do crescimento microbiano) — todos os parâmetros físico-químicos estão normais, mas o teste qualitativo específico confirma a fraude, usada para mascarar falhas na conservação/transporte.",
+     opts:["Adição de peróxido de hidrogênio (inibidor microbiano)","Adição de água","Adição de reconstituinte de densidade","Desnate"], correct:0,
+     why:"Inibidores microbianos não mudam densidade, crioscopia ou gordura — agem só na carga bacteriana — por isso só aparecem no teste qualitativo específico."},
+
+    {q:"📊 Caso prático — Produtor 6\nAcidez: 0,16 g/100mL | Crioscopia: -0,540ºH | Densidade: 1,032 g/mL\nAlizarol 72%: Estável | Gordura: 3,5%\nAmido: neg | Cloreto: POSITIVO | Etanol: neg | Cloro: neg | H2O2: neg\n\nQual a fraude indicada?",
+     a:"Adição de cloreto como reconstituinte de densidade — provavelmente usado para corrigir a densidade após uma diluição com água; os demais parâmetros aparecem normais justamente por terem sido corrigidos pelo reconstituinte.",
+     opts:["Adição de cloreto como reconstituinte de densidade","Leite dentro do padrão","Adição de soro","Inibidor microbiano (cloro)"], correct:0,
+     why:"Cloreto de sódio é o reconstituinte de densidade mais simples e barato — por isso aparece com frequência associado a casos de diluição por água que foi 'corrigida' nos números."},
+
+    {q:"📊 Caso prático — Produtor 7\nAcidez: 0,14 g/100mL | Crioscopia: -0,529ºH | Densidade: 1,028 g/mL\nAlizarol 72%: Estável | Gordura: 2,8%\nAmido: neg | Cloreto: neg | Etanol: POSITIVO | Cloro: neg | H2O2: neg\n\nQual a fraude indicada?",
+     a:"Adição de etanol como reconstituinte, usado para corrigir a densidade/crioscopia após uma possível diluição — a gordura discretamente abaixo do mínimo reforça a suspeita de adição de água associada.",
+     opts:["Adição de etanol como reconstituinte (associada a possível diluição)","Leite dentro do padrão","Adição de leitelho","Neutralizante de acidez"], correct:0,
+     why:"Etanol é um reconstituinte clássico de crioscopia/densidade — corrige os números, mas não corrige totalmente a gordura, deixando essa pista da diluição original."},
+
+    {q:"📊 Caso prático — Produtor 8\nAcidez: 0,16 g/100mL | Crioscopia: -0,545ºH | Densidade: 1,036 g/mL\nAlizarol 72%: Estável | Gordura: 1,8%\nAmido: neg | Cloreto: neg | Etanol: neg | Cloro: neg | H2O2: neg\n\nQual a fraude indicada?",
+     a:"Indício de desnate (remoção parcial da gordura) — a gordura está muito abaixo do mínimo de 3,0%, enquanto densidade e crioscopia permanecem normais (a densidade até um pouco mais alta, já que a gordura é menos densa que o restante do leite); nenhum teste qualitativo positivo, compatível com remoção física da gordura e não com diluição.",
+     opts:["Desnate (remoção parcial da gordura)","Adição de água","Adição de soro","Neutralizante de acidez"], correct:0,
+     why:"Diferente da água, o desnate não dilui o leite — remove especificamente a fração mais leve (a gordura) — por isso a densidade não cai, podendo até subir levemente."},
+
+    {q:"📊 Caso prático — Produtor 9\nAcidez: 0,24 g/100mL | Crioscopia: -0,539ºH | Densidade: 1,030 g/mL\nAlizarol 72%: INSTÁVEL | Gordura: 3,1%\nAmido: neg | Cloreto: neg | Etanol: neg | Cloro: neg | H2O2: neg\n\nQual a conclusão sobre esse produtor?",
+     a:"Alteração por conservação inadequada (não é fraude) — a acidez elevada e o alizarol instável indicam fermentação láctica por desenvolvimento bacteriano (falha na cadeia de frio), não adição de substância estranha; não há nenhum teste qualitativo positivo.",
+     opts:["Alteração por conservação inadequada, não fraude","Fraude por adição de água","Fraude por neutralizante de acidez","Fraude por reconstituinte"], correct:0,
+     why:"A distinção entre fraude e alteração é importante na legislação (Portaria 392): aqui não há substância estranha adicionada, apenas deterioração natural — o que muda inclusive a destinação prevista para o produto."},
+
+    {q:"📊 Caso prático — Produtor 10\nAcidez: 0,18 g/100mL | Crioscopia: -0,530ºH | Densidade: 1,028 g/mL\nAlizarol 72%: Estável | Gordura: 3,0%\nAmido: neg | Cloreto: neg | Etanol: neg | Cloro: neg | H2O2: neg\n\nQual a conclusão sobre esse produtor?",
+     a:"Leite no limite inferior/superior dos padrões, mas ainda dentro da faixa oficial em todos os parâmetros (acidez no limite máximo, crioscopia e densidade no limite mínimo) — não há teste qualitativo positivo, portanto não se confirma fraude, apenas um leite limítrofe que merece atenção/nova coleta.",
+     opts:["Leite no limite da faixa oficial, sem fraude confirmada","Fraude por adição de água","Fraude por neutralizante de acidez","Fraude por reconstituinte de densidade"], correct:0,
+     why:"Valores no limite da faixa não são, por si só, prova de fraude — é importante saber diferenciar 'no limite' de 'fora do padrão', algo que costuma confundir em prova."}
+  ]
+}
+};
+
+/* =========================================================
+   ESTADO
+   ========================================================= */
+let currentAula = 'aula1';
+let currentMode = 'flash';
+
+let fcIndex = 0;
+let fcOrder = [];
+
+let quizCards = [];     // array de objetos {q,a,opts,correct,why,origIndex}
+let quizIndex = 0;
+let quizScore = 0;
+let quizAnswers = [];   // {q,a,why,correct:bool,origIndex}
+let isRetryMode = false;
+let viewingMistakes = false;
+
+// Banco de erros: acumula, por aula, todas as perguntas já erradas em qualquer
+// tentativa nesta sessão. Some da lista automaticamente quando você acerta de novo.
+let mistakeBank = {};
+Object.keys(DATA).forEach(k=> mistakeBank[k] = {});
+
+/* =========================================================
+   INIT
+   ========================================================= */
+function init(){
+  const pillsEl = document.getElementById('aulaPills');
+  Object.keys(DATA).forEach(key=>{
+    const b = document.createElement('div');
+    b.className = 'pill' + (key===currentAula ? ' active':'');
+    b.textContent = DATA[key].label;
+    b.onclick = ()=> selectAula(key);
+    b.id = 'pill-'+key;
+    pillsEl.appendChild(b);
+  });
+  loadFlashcards();
+  loadQuiz();
+  renderMistakeBar();
+}
+
+function selectAula(key){
+  currentAula = key;
+  Object.keys(DATA).forEach(k=>{
+    document.getElementById('pill-'+k).classList.toggle('active', k===key);
+  });
+  loadFlashcards();
+  loadQuiz();
+  renderMistakeBar();
+}
+
+function setMode(mode){
+  currentMode = mode;
+  document.getElementById('btnModeFlash').classList.toggle('active', mode==='flash');
+  document.getElementById('btnModeQuiz').classList.toggle('active', mode==='quiz');
+  document.getElementById('panelFlash').classList.toggle('show', mode==='flash');
+  document.getElementById('panelQuiz').classList.toggle('show', mode==='quiz');
+}
+
+/* =========================================================
+   FLASHCARDS
+   ========================================================= */
+function loadFlashcards(){
+  fcOrder = DATA[currentAula].cards.map((_,i)=>i);
+  fcIndex = 0;
+  renderFlashcard();
+}
+function shuffleCards(){
+  for(let i=fcOrder.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [fcOrder[i],fcOrder[j]] = [fcOrder[j],fcOrder[i]];
+  }
+  fcIndex = 0;
+  renderFlashcard();
+}
+function renderFlashcard(){
+  const cards = DATA[currentAula].cards;
+  const idx = fcOrder[fcIndex];
+  const c = cards[idx];
+  document.getElementById('fcQ').textContent = c.q;
+  document.getElementById('fcA').textContent = c.a;
+  document.getElementById('fcCard').classList.remove('flipped');
+  document.getElementById('fcProgress').textContent = DATA[currentAula].full + ' · Card ' + (fcIndex+1) + ' / ' + cards.length;
+  document.querySelector('.fc-knew').classList.remove('picked');
+  document.querySelector('.fc-didnt').classList.remove('picked');
+}
+function flipCard(){
+  document.getElementById('fcCard').classList.toggle('flipped');
+}
+function nextCard(){
+  const cards = DATA[currentAula].cards;
+  fcIndex = (fcIndex+1) % cards.length;
+  renderFlashcard();
+}
+function prevCard(){
+  const cards = DATA[currentAula].cards;
+  fcIndex = (fcIndex-1+cards.length) % cards.length;
+  renderFlashcard();
+}
+
+function markFlashcard(knew){
+  const idx = fcOrder[fcIndex];
+  const c = DATA[currentAula].cards[idx];
+
+  document.querySelector('.fc-knew').classList.toggle('picked', knew);
+  document.querySelector('.fc-didnt').classList.toggle('picked', !knew);
+
+  if(knew){
+    delete mistakeBank[currentAula][idx];
+  } else {
+    mistakeBank[currentAula][idx] = Object.assign({origIndex:idx}, c);
+  }
+  renderMistakeBar();
+}
+
+/* =========================================================
+   QUIZ
+   ========================================================= */
+function loadQuiz(){
+  quizCards = DATA[currentAula].cards.map((c,i)=> Object.assign({origIndex:i}, c));
+  quizIndex = 0;
+  quizScore = 0;
+  quizAnswers = [];
+  isRetryMode = false;
+  viewingMistakes = false;
+  renderQuiz();
+}
+
+function retryWrong(){
+  const wrongOnes = quizAnswers.filter(a=>!a.correct).map(a=>a.card);
+  quizCards = wrongOnes;
+  quizIndex = 0;
+  quizScore = 0;
+  quizAnswers = [];
+  isRetryMode = true;
+  renderQuiz();
+}
+
+function renderQuiz(){
+  const area = document.getElementById('quizArea');
+
+  if(quizCards.length === 0){
+    area.innerHTML = `<div class="score-screen"><div>Nenhuma pergunta nesta aula.</div></div>`;
+    return;
+  }
+
+  if(quizIndex >= quizCards.length){
+    renderScoreScreen();
+    return;
+  }
+
+  const c = quizCards[quizIndex];
+  const pct = Math.round((quizIndex)/quizCards.length*100);
+  const acertos = quizAnswers.filter(a=>a.correct).length;
+  const erros = quizAnswers.filter(a=>!a.correct).length;
+
+  let optsHtml = '';
+  c.opts.forEach((opt,i)=>{
+    optsHtml += `<button class="opt" data-i="${i}" onclick="answerQuiz(${i})">${opt}</button>`;
+  });
+
+  area.innerHTML = `
+    <div class="quiz-progress">
+      <span>${isRetryMode ? '🔁 Refazendo erros — ' : ''}${DATA[currentAula].full}</span>
+      <span class="quiz-score"><span class="badge-ok">✅ ${acertos}</span><span class="badge-bad">✖ ${erros}</span></span>
+    </div>
+    <div class="quiz-progress"><span>Pergunta ${quizIndex+1} / ${quizCards.length}</span></div>
+    <div class="barbg"><div class="barfill" style="width:${pct}%"></div></div>
+    <div class="qcard">
+      <h3>${c.q}</h3>
+      <div id="optsWrap">${optsHtml}</div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+    <div class="quiz-actions" id="quizActions" style="display:none;">
+      <button class="btn-next" onclick="nextQuiz()">Próxima ⟶</button>
+    </div>
+  `;
+}
+
+function answerQuiz(i){
+  const c = quizCards[quizIndex];
+  const buttons = document.querySelectorAll('#optsWrap .opt');
+  buttons.forEach(b=> b.disabled = true);
+
+  const isCorrect = (i === c.correct);
+  buttons[i].classList.add(isCorrect ? 'correct':'wrong');
+  if(!isCorrect){
+    buttons[c.correct].classList.add('correct');
+  }
+  if(isCorrect) quizScore++;
+  quizAnswers.push({q:c.q, a:c.a, why:c.why, correct:isCorrect, card:c});
+
+  // atualiza o banco de erros: entra se errou, sai se acertou (ex.: numa repetição)
+  if(isCorrect){
+    delete mistakeBank[currentAula][c.origIndex];
+  } else {
+    mistakeBank[currentAula][c.origIndex] = c;
+  }
+  renderMistakeBar();
+
+  const exp = document.getElementById('explainBox');
+  const statusLine = isCorrect ? '✅ Correto!' : ('✖ Resposta certa: ' + c.opts[c.correct]);
+  exp.innerHTML = `<span class="ex-status">${statusLine}</span><span class="ex-why">💡 Por quê: ${c.why}</span>`;
+  exp.classList.add('show');
+
+  document.getElementById('quizActions').style.display = 'flex';
+}
+
+function nextQuiz(){
+  quizIndex++;
+  renderQuiz();
+}
+
+function renderScoreScreen(){
+  const area = document.getElementById('quizArea');
+  const total = quizAnswers.length;
+  const pct = total>0 ? Math.round(quizScore/total*100) : 0;
+  const erros = quizAnswers.filter(a=>!a.correct).length;
+
+  let gabHtml = '';
+  quizAnswers.forEach((ans,i)=>{
+    gabHtml += `<div class="gab-item">
+      <div class="gab-q"><b>${i+1}.</b> ${ans.q} — <span class="${ans.correct?'gab-ok':'gab-bad'}">${ans.correct?'✔ acertou':'✘ errou'}</span></div>
+      <div>${ans.a}</div>
+      <div class="gab-why">💡 ${ans.why}</div>
+    </div>`;
+  });
+
+  area.innerHTML = `
+    <div class="score-screen">
+      <div>${isRetryMode ? '🔁 Resultado da revisão de erros' : DATA[currentAula].full}</div>
+      <div class="big">${quizScore} / ${total}</div>
+      <div>Você acertou ${pct}% das perguntas</div>
+      <div class="score-row">
+        <button class="btn-restart" onclick="loadQuiz()">🔁 Refazer tudo</button>
+        ${erros>0 ? '<button class="btn-retry-wrong" onclick="retryWrong()">✖ Refazer só os erros ('+erros+')</button>' : ''}
+      </div>
+      <button class="toggle-gab" onclick="toggleGabarito()">📋 Ver gabarito completo</button>
+      <div class="gabarito" id="gabaritoBox" style="display:none;">${gabHtml}</div>
+    </div>
+  `;
+}
+
+function toggleGabarito(){
+  const box = document.getElementById('gabaritoBox');
+  box.style.display = box.style.display === 'none' ? 'block' : 'none';
+}
+
+/* =========================================================
+   BANCO DE ERROS — acumula entre tentativas, mesmo trocando de aula
+   ========================================================= */
+function renderMistakeBar(){
+  const count = Object.keys(mistakeBank[currentAula]).length;
+  ['mistakeBar','mistakeBarFlash'].forEach(id=>{
+    const bar = document.getElementById(id);
+    if(!bar) return;
+    if(count === 0){
+      bar.innerHTML = '';
+    } else {
+      bar.innerHTML = `<button class="mistake-btn" onclick="viewMistakes()">🔖 Meus erros nesta aula (${count}) — toque para revisar</button>`;
+    }
+  });
+}
+
+function viewMistakes(){
+  setMode('quiz');
+  viewingMistakes = true;
+  const area = document.getElementById('quizArea');
+  const items = Object.values(mistakeBank[currentAula]);
+
+  if(items.length === 0){
+    area.innerHTML = `<div class="mistake-empty">Você não tem nenhum erro pendente nesta aula. 🎉</div>
+      <div class="quiz-actions"><button class="btn-back-quiz" onclick="backFromMistakes()" style="width:100%;border-radius:10px;padding:12px;border:none;background:#dceaf3;color:var(--azul-escuro);font-weight:700;">← Voltar ao quiz</button></div>`;
+    return;
+  }
+
+  let listHtml = '';
+  items.forEach((c,i)=>{
+    listHtml += `<div class="gab-item">
+      <div class="gab-q"><b>${i+1}.</b> ${c.q}</div>
+      <div><b>Resposta certa:</b> ${c.opts[c.correct]}</div>
+      <div class="gab-why">💡 ${c.why}</div>
+    </div>`;
+  });
+
+  area.innerHTML = `
+    <div class="quiz-progress"><span>🔖 Meus erros — ${DATA[currentAula].full}</span></div>
+    <div class="mistake-actions">
+      <button class="btn-train-mistakes" onclick="trainMistakes()">🔁 Treinar esses erros (${items.length})</button>
+      <button class="btn-back-quiz" onclick="backFromMistakes()">← Voltar</button>
+    </div>
+    <div class="mistake-list">${listHtml}</div>
+  `;
+}
+
+function trainMistakes(){
+  const items = Object.values(mistakeBank[currentAula]);
+  quizCards = items;
+  quizIndex = 0;
+  quizScore = 0;
+  quizAnswers = [];
+  isRetryMode = true;
+  viewingMistakes = false;
+  renderQuiz();
+}
+
+function backFromMistakes(){
+  viewingMistakes = false;
+  renderQuiz();
+}
+
+init();
+</script>
+</body>
+</html>
